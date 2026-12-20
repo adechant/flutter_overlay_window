@@ -1,9 +1,9 @@
-import 'dart:developer';
-import 'dart:isolate';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'package:provider/provider.dart';
+import 'services/action_log.dart';
+import 'services/overlay_messenger.dart';
+import 'widgets/log_panel.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({Key? key}) : super(key: key);
@@ -13,42 +13,38 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const String _kPortNameOverlay = 'OVERLAY';
-  static const String _kPortNameHome = 'UI';
-  final _receivePort = ReceivePort();
-  SendPort? homePort;
-  String? latestMessageFromOverlay;
+  final _log = ActionLog();
+  final _messenger = OverlayMessenger();
 
   @override
   void initState() {
     super.initState();
-    if (homePort != null) return;
-    final res = IsolateNameServer.registerPortWithName(
-      _receivePort.sendPort,
-      _kPortNameHome,
+    _messenger.listen(
+      (message) => _log.add('From overlay', '$message', LogLevel.incoming),
     );
-    log("$res: OVERLAY");
-    _receivePort.listen((message) {
-      log("message from OVERLAY: $message");
-      setState(() {
-        latestMessageFromOverlay = 'Latest Message From Overlay: $message';
-      });
-    });
+    FlutterOverlayWindow.overlayListener.listen(
+      (data) => _log.add('shareData', '$data', LogLevel.incoming),
+    );
+  }
+
+  @override
+  void dispose() {
+    _messenger.dispose();
+    _log.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Plugin example app'),
-      ),
-      body: Center(
-        child: Column(
+    return ChangeNotifierProvider.value(
+      value: _log,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Overlay Window Example')),
+        body: Column(
           children: [
             TextButton(
               onPressed: () async {
                 final status = await FlutterOverlayWindow.isPermissionGranted();
-                log("Is Permission Granted: $status");
               },
               child: const Text("Check Permission"),
             ),
@@ -57,7 +53,6 @@ class _HomePageState extends State<HomePage> {
               onPressed: () async {
                 final bool? res =
                     await FlutterOverlayWindow.requestPermission();
-                log("status: $res");
               },
               child: const Text("Request Permission"),
             ),
@@ -83,7 +78,6 @@ class _HomePageState extends State<HomePage> {
             TextButton(
               onPressed: () async {
                 final status = await FlutterOverlayWindow.isActive();
-                log("Is Active?: $status");
               },
               child: const Text("Is Active?"),
             ),
@@ -101,30 +95,19 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 10.0),
             TextButton(
               onPressed: () {
-                log('Try to close');
-                FlutterOverlayWindow.closeOverlay()
-                    .then((value) => log('STOPPED: alue: $value'));
+                FlutterOverlayWindow.closeOverlay();
               },
               child: const Text("Close Overlay"),
             ),
             const SizedBox(height: 20.0),
             TextButton(
-              onPressed: () {
-                homePort ??=
-                    IsolateNameServer.lookupPortByName(_kPortNameOverlay);
-                homePort?.send('Send to overlay: ${DateTime.now()}');
-              },
+              onPressed: () {},
               child: const Text("Send message to overlay"),
             ),
             const SizedBox(height: 20.0),
             TextButton(
               onPressed: () {
-                FlutterOverlayWindow.getOverlayPosition().then((value) {
-                  log('Overlay Position: $value');
-                  setState(() {
-                    latestMessageFromOverlay = 'Overlay Position: $value';
-                  });
-                });
+                FlutterOverlayWindow.getOverlayPosition().then((value) {});
               },
               child: const Text("Get overlay position"),
             ),
@@ -137,8 +120,7 @@ class _HomePageState extends State<HomePage> {
               },
               child: const Text("Move overlay position to (0, 0)"),
             ),
-            const SizedBox(height: 20),
-            Text(latestMessageFromOverlay ?? ''),
+            const LogPanel(),
           ],
         ),
       ),

@@ -82,7 +82,7 @@ class _TrueCallerOverlayState extends State<TrueCallerOverlay> {
                     ),
                     const Spacer(),
                     const Divider(color: Colors.black54),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: 12.0),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
